@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON RUSH: Evolution</title>
+    <style>
+        /* --- ADVANCED MOBILE-FIRST STYLES --- */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; padding: 0; background: #050505;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden; touch-action: none; user-select: none;
+            color: white; position: fixed; width: 100%; height: 100%;
+        }
+        canvas { display: block; }
+
+        /* --- UI SYSTEM --- */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(5, 5, 5, 0.98);
+            z-index: 10; transition: opacity 0.4s ease-out;
+            backdrop-filter: blur(15px) saturate(180%);
+            -webkit-backdrop-filter: blur(15px);
+        }
+        .hidden { display: none; opacity: 0; pointer-events: none; }
+
+        /* Branding */
+        .logo-container { margin-bottom: 30px; text-align: center; }
+        .logo-title {
+            font-size: clamp(48px, 15vw, 80px); font-weight: 900; letter-spacing: -3px;
+            background: linear-gradient(to right, #00c6ff, #0072ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-transform: uppercase; margin: 0;
+            filter: drop-shadow(0 0 15px rgba(0, 198, 255, 0.5));
+        }
+        .logo-subtitle {
+            font-size: 14px; color: rgba(255,255,255,0.6); letter-spacing: 4px; text-transform: uppercase;
+            margin-top: 5px;
+        }
+
+        /* Buttons */
+        button {
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff; border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 16px 35px; font-size: 13px; font-weight: 700;
+            border-radius: 14px; cursor: pointer; margin: 6px;
+            transition: all 0.2s ease; width: 240px; text-transform: uppercase;
+            letter-spacing: 2px; position: relative; overflow: hidden;
+            backdrop-filter: blur(5px);
+        }
+        button:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.1); }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #00c6ff, #0072ff);
+            border: none; color: white;
+            box-shadow: 0 8px 25px rgba(0, 198, 255, 0.3);
+        }
+        .btn-primary:active { transform: scale(0.96); box-shadow: 0 0 5px rgba(0, 198, 255, 0.6); }
+        
+        .btn-danger {
+            border-color: #ff4757; color: #ff4757; background: rgba(255, 71, 87, 0.1);
+            width: 200px; padding: 10px; font-size: 11px;
+        }
+
+        /* Character Select */
+        .char-select { display: flex; gap: 15px; margin: 20px 0; }
+        .char-box {
+            width: 70px; height: 70px; background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px; font-size: 32px; display: flex;
+            justify-content: center; align-items: center; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .char-box.selected {
+            border-color: #00ffff;
+            background: rgba(0, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+
+        /* Level Grid */
+        .level-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 25px; width: 260px; }
+        .level-btn {
+            height: 60px; background: rgba(255,255,255,0.05); color: white; font-size: 18px;
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .level-btn.locked { opacity: 0.3; pointer-events: none; }
+        .level-btn.selected { border-color: #00ffff; background: rgba(0, 255, 255, 0.15); }
+        
+        /* Stats */
+        .stats-box { background: rgba(0,0,0,0.6); padding: 20px 40px; border-radius: 16px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .stats-box h2 { margin: 0; font-size: 40px; color: #fff; }
+        .stats-box p { margin: 5px 0 0 0; color: #888; text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
+
+        /* MOBILE CONTROLS OVERLAY */
+        #mobileControls {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 5;
+        }
+        .touch-zone {
+            position: absolute; bottom: 0; height: 40%; width: 40%;
+            display: flex; justify-content: center; align-items: center;
+            pointer-events: auto;
+        }
+        .left-zone { left: 0; }
+        .right-zone { right: 0; }
+        
+        .touch-btn {
+            width: 90px; height: 90px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 70%);
+            border: 2px solid rgba(255,255,255,0.25);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 24px; color: rgba(255,255,255,0.6);
+            transition: background 0.1s;
+        }
+        .touch-btn:active { 
+            background: radial-gradient(circle, rgba(0,255,255,0.3) 0%, rgba(255,255,255,0) 70%); 
+            border-color: #00ffff; 
+            color: #fff;
+            transform: scale(0.95);
+        }
+        
+        /* Instructions */
+        .info-text { color: #555; font-size: 11px; margin-top: 25px; letter-spacing: 1px; text-align: center; padding: 0 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- SCREEN 1: MAIN MENU -->
+    <div id="menuScreen" class="screen">
+        <div class="logo-container">
+            <h1 class="logo-title">NEON RUSH</h1>
+            <div class="logo-subtitle">Evolution Edition</div>
+        </div>
+        
+        <p style="color:#666; text-transform:uppercase; letter-spacing:2px; font-size:11px;">Select Agent</p>
+        <div class="char-select">
+            <div class="char-box selected" onclick="selectChar(0, this)">🦊</div>
+            <div class="char-box" onclick="selectChar(1, this)">🤖</div>
+            <div class="char-box" onclick="selectChar(2, this)">🥷</div>
+        </div>
+        
+        <button class="btn-primary" onclick="showScreen('levelScreen')">Initialize</button>
+        
+        <!-- RESET BUTTON ADDED HERE -->
+        <button class="btn-danger" onclick="resetAllProgress()" style="margin-top: 40px;">Reset Progress</button>
+        
+        <p class="info-text">SWIPE LEFT TO SLIDE • SWIPE RIGHT TO JUMP<br>OR USE ONSCREEN BUTTONS</p>
+    </div>
+
+    <!-- SCREEN 2: LEVEL SELECT -->
+    <div id="levelScreen" class="screen hidden">
+        <div class="logo-subtitle" style="margin-bottom: 25px;">Select Zone</div>
+        <div class="level-grid" id="levelGrid"></div>
+        <div style="display:flex; flex-direction: column; gap: 8px; align-items: center;">
+            <button class="btn-primary" onclick="startGame()">Enter Sector</button>
+            <button onclick="showScreen('menuScreen')">Back</button>
+        </div>
+    </div>
+
+    <!-- SCREEN 3: END SCREEN -->
+    <div id="endScreen" class="screen hidden">
+        <div id="endTitle" style="font-size: 32px; font-weight: 900; margin-bottom: 10px; text-transform: uppercase;">Mission Failed</div>
+        <div class="stats-box">
+            <h2 id="coinCount">0</h2>
+            <p>Data Units Collected</p>
+        </div>
+        <button class="btn-primary" onclick="restartLevel()">Retry Sector</button>
+        <button onclick="showScreen('levelScreen')">Zone Select</button>
+    </div>
+
+    <!-- GAME CANVAS -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- MOBILE TOUCH ZONES -->
+    <div id="mobileControls">
+        <div class="touch-zone left-zone">
+            <div class="touch-btn" id="btnSlide">⬇️</div>
+        </div>
+        <div class="touch-zone right-zone">
+            <div class="touch-btn" id="btnJump">⬆️</div>
+        </div>
+    </div>
+
+    <script>
+        // --- ENGINE SETUP ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- MOBILE DETECTION & CONTROLS ---
+        const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+        if (isMobile) {
+            document.getElementById('mobileControls').style.display = 'block';
+            document.body.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+        } else {
+            // Hide controls on desktop unless needed
+            document.getElementById('mobileControls').style.display = 'none'; 
+        }
+
+        // --- GAME STATE ---
+        let savedProgress = localStorage.getItem('neonRushEvo');
+        let unlockedLevels = savedProgress ? parseInt(savedProgress) : 1;
+        const TOTAL_LEVELS = 5;
+
+        let state = {
+            screen: 'menu', selectedChar: 0, currentLevel: 0,
+            playing: false, coins: 0, frame: 0, time: 0, shake: 0, dead: false
+        };
+
+        // Player Physics
+        let p = { x: 100, y: 0, w: 40, h: 60, vy: 0, grounded: false, crouching: false, jumpPower: 15 };
+        
+        // World Containers
+        let platforms = [], obstacles = [], coins = [], particles = [], bgLayers = [];
+        let levelLength = 0, camX = 0, lvlConfig = {};
+        const GRAVITY = 0.7;
+        const SPEED = 7; // Faster base speed
+
+        // --- THEMES & SETTINGS ---
+        const LEVELS = [
+            { name: "Cyber Highway", sky: ["#0f2027", "#203a43", "#2c5364"], ground: "#2c3e50", deco: "#00ffff", obst: "#e74c3c", speed: 7 },
+            { name: "Neon District", sky: ["#200122", "#6f0000"], ground: "#4a235a", deco: "#f39c12", obst: "#f1c40f", speed: 8 },
+            { name: "Frozen Net", sky: ["#000046", "#1cb5e0"], ground: "#ecf0f1", deco: "#3498db", obst: "#e74c3c", speed: 8.5 },
+            { name: "Industrial", sky: ["#1f1c18", "#8e0e00"], ground: "#5d6d7e", deco: "#e59866", obst: "#f4d03f", speed: 9 },
+            { name: "The Void", sky: ["#000000", "#1500ff"], ground: "#111111", deco: "#ffffff", obst: "#ff0055", speed: 10 }
+        ];
+
+        // --- INPUT SYSTEM ---
+        const keys = { up: false, down: false };
+
+        window.addEventListener('keydown', e => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+        });
+        window.addEventListener('keyup', e => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+        });
+
+        // Mobile Touch Logic
+        function setupTouch(id, key) {
+            const btn = document.getElementById(id);
+            btn.addEventListener('touchstart', e => { e.preventDefault(); keys[key] = true; });
+            btn.addEventListener('touchend', e => { e.preventDefault(); keys[key] = false; });
+            btn.addEventListener('touchcancel', e => { keys[key] = false; });
+        }
+        
+        if (isMobile) {
+            setupTouch('btnJump', 'up');
+            setupTouch('btnSlide', 'down');
+        }
+
+        // --- LEVEL GENERATION ---
+        function generateLevel(index) {
+            platforms = []; obstacles = []; coins = []; particles = []; bgLayers = [];
+            let lvl = LEVELS[index];
+            lvlConfig = lvl;
+
+            let lastX = 0;
+            let lastY = canvas.height - 150;
+
+            // More obstacles types, removed laser
+            const obstacleTypes = ['saw', 'block', 'drone', 'spike_ball', 'mover', 'double_block', 'low_saw'];
+
+            while(lastX < (15000 + index * 3000)) { // Longer levels
+                let w = 350 + Math.random() * 350; // Smaller platforms
+                let newY = lastY + (Math.random() - 0.5) * 120;
+                if (newY > canvas.height - 50) newY = canvas.height - 50;
+                if (newY < 250) newY = 250;
+
+                platforms.push({ x: lastX, y: newY, w: w, h: 500 });
+
+                // Gap Logic (Harder gaps)
+                if (Math.random() < 0.2 + (index * 0.05) && lastX > 1000) lastX += 150 + (index * 10);
+
+                // Obstacles
+                // Increased frequency for difficulty
+                if (Math.random() < 0.7) { 
+                    let type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+                    let obstX = lastX + 50 + Math.random() * (w - 100);
+                    
+                    // Avoid stacking obstacles too close on easy levels
+                    if (index < 2 && obstacles.length > 0 && obstX - obstacles[obstacles.length-1].x < 300) {
+                        // Skip
+                    } else {
+                        obstacles.push({
+                            type: type,
+                            x: obstX,
+                            y: newY, baseY: newY,
+                            baseX: obstX,
+                            angle: 0, timer: Math.random()*60
+                        });
+                    }
+                }
+
+                // Coins
+                if (Math.random() < 0.4) coins.push({ x: lastX + Math.random() * w, y: newY - 80, taken: false });
+                
+                lastX += w;
+                lastY = newY;
+            }
+            levelLength = lastX;
+        }
+
+        // --- PHYSICS UPDATE ---
+        function update() {
+            if (!state.playing) return;
+            state.frame++;
+            state.time++;
+            if(state.shake > 0) state.shake *= 0.9;
+
+            let spd = lvlConfig.speed || SPEED;
+
+            // Movement
+            p.x += spd;
+            camX = p.x - canvas.width * 0.35;
+
+            // Crouch
+            if (keys.down && p.grounded) { if (!p.crouching) { p.crouching = true; p.h = 30; p.y += 30; } }
+            else { if (p.crouching) { p.crouching = false; p.h = 60; p.y -= 30; } }
+
+            // Jump
+            if (keys.up && p.grounded && !p.crouching) { 
+                p.vy = -p.jumpPower; 
+                p.grounded = false; 
+                spawnP(p.x, p.y+p.h, '#fff', 10); 
+            }
+            // Variable jump height
+            if (!keys.up && p.vy < -4) p.vy += 0.6;
+
+            p.vy += GRAVITY;
+            p.y += p.vy;
+
+            // Ground Collision
+            p.grounded = false;
+            for (let plat of platforms) {
+                // Simple one-way platform logic
+                if (p.vy >= 0 && rectCollide({x:p.x, y:p.y+p.h-5, w:p.w, h:10}, {x:plat.x, y:plat.y, w:plat.w, h:10})) {
+                    p.y = plat.y - p.h;
+                    p.vy = 0;
+                    p.grounded = true;
+                }
+            }
+
+            // Obstacle Logic & Collision
+            for (let o of obstacles) {
+                // Updates
+                if (o.type === 'saw' || o.type === 'spike_ball' || o.type === 'low_saw') o.angle += 0.08;
+                if (o.type === 'drone') { o.y = o.baseY - 70 + Math.sin(state.frame * 0.06) * 60; }
+                if (o.type === 'mover') { o.x = o.baseX + Math.sin(state.frame * 0.04) * 120; }
+
+                // Hitboxes
+                let hit = false;
+                if (o.type === 'saw') hit = rectCollide(p, {x: o.x-25, y: o.y-55, w: 50, h: 50});
+                if (o.type === 'low_saw') hit = rectCollide(p, {x: o.x-25, y: o.y-25, w: 50, h: 50}); // Low saw requires jump
+                if (o.type === 'block') hit = rectCollide(p, {x: o.x, y: o.y-40, w: 50, h: 40});
+                if (o.type === 'double_block') hit = rectCollide(p, {x: o.x, y: o.y-80, w: 50, h: 80}); // Tall block
+                if (o.type === 'spike_ball') hit = rectCollide(p, {x: o.x-20, y: o.y-60, w: 40, h: 40});
+                if (o.type === 'drone') hit = rectCollide(p, {x: o.x-10, y: o.y-25, w: 70, h: 25});
+                if (o.type === 'mover') hit = rectCollide(p, {x: o.x, y: o.y-20, w: 60, h: 20});
+                
+                if (hit) die();
+            }
+
+            // Coins
+            for (let c of coins) {
+                if (!c.taken && dist(p.x+p.w/2, p.y+p.h/2, c.x, c.y) < 40) {
+                    c.taken = true; state.coins++; spawnP(c.x, c.y, '#f1c40f', 5);
+                }
+            }
+
+            if (p.y > canvas.height + 100) die();
+            if (p.x > levelLength) win();
+            
+            // Particles Update
+            particles = particles.filter(pt => { 
+                pt.x+=pt.vx; pt.y+=pt.vy; pt.l-=0.04; pt.vy+=0.1; return pt.l > 0; 
+            });
+        }
+
+        // --- RENDER ENGINE ---
+        function draw() {
+            ctx.save();
+            if (state.shake > 0.5) { ctx.translate(Math.random()*state.shake, Math.random()*state.shake); }
+
+            // Sky Gradient
+            let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, lvlConfig.sky[0]);
+            grad.addColorStop(0.5, lvlConfig.sky[1] || "#000");
+            grad.addColorStop(1, lvlConfig.sky[2] || lvlConfig.sky[0]);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Far Background (City)
+            ctx.fillStyle = "rgba(0,0,0,0.4)";
+            for(let i=0; i<20; i++) {
+                let bx = i*120 - (camX*0.08 % 120);
+                ctx.fillRect(bx, canvas.height-300 + Math.sin(i)*50, 60, 300);
+            }
+
+            // Mid Background (Grid Lines)
+            ctx.strokeStyle = "rgba(255,255,255,0.05)";
+            ctx.lineWidth = 1;
+            for(let i=0; i<canvas.height; i+=50) {
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+            }
+
+            // Game World
+            ctx.save();
+            ctx.translate(-camX, 0);
+
+            // Platforms
+            for (let plat of platforms) {
+                ctx.fillStyle = lvlConfig.ground;
+                ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+                
+                // Top Surface Glow
+                ctx.fillStyle = lvlConfig.deco;
+                ctx.shadowBlur = 10; ctx.shadowColor = lvlConfig.deco;
+                ctx.fillRect(plat.x, plat.y, plat.w, 3);
+                ctx.shadowBlur = 0;
+                
+                // Grid Pattern
+                ctx.strokeStyle = "rgba(255,255,255,0.1)";
+                ctx.beginPath();
+                for(let i=0; i<plat.w; i+=40) {
+                    ctx.moveTo(plat.x+i, plat.y); ctx.lineTo(plat.x+i, plat.y+plat.h);
+                }
+                ctx.stroke();
+            }
+
+            // Obstacles
+            ctx.shadowBlur = 15; ctx.shadowColor = lvlConfig.obst;
+            for (let o of obstacles) {
+                ctx.fillStyle = lvlConfig.obst;
+                
+                if (o.type === 'saw' || o.type === 'low_saw') {
+                    ctx.save(); ctx.translate(o.x, o.y - (o.type === 'low_saw' ? 0 : 40)); ctx.rotate(o.angle);
+                    ctx.beginPath(); ctx.arc(0,0,30,0,Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "#fff"; 
+                    ctx.fillRect(-4, -30, 8, 15);
+                    ctx.fillRect(-4, 15, 8, 15);
+                    ctx.restore();
+                } 
+                else if (o.type === 'spike_ball') {
+                    ctx.save(); ctx.translate(o.x, o.y-50); ctx.rotate(o.angle);
+                    ctx.beginPath(); ctx.arc(0,0,25,0,Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "#fff";
+                    for(let i=0; i<6; i++) { ctx.rotate(Math.PI/3); ctx.fillRect(-3, -25, 6, 12); }
+                    ctx.restore();
+                }
+                else if (o.type === 'block' || o.type === 'double_block') {
+                    let h = o.type === 'double_block' ? 80 : 40;
+                    ctx.fillRect(o.x, o.y-h, 50, h);
+                    ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(o.x+5, o.y-h+5, 40, 5);
+                }
+                else if (o.type === 'drone') {
+                    ctx.fillRect(o.x-10, o.y-20, 70, 20); // Body
+                    ctx.fillRect(o.x+10, o.y-35, 30, 15); // Top
+                    // Propellers
+                    ctx.fillStyle = "#fff";
+                    ctx.fillRect(o.x-5, o.y-38, 20, 3);
+                    ctx.fillRect(o.x+30, o.y-38, 20, 3);
+                }
+                else if (o.type === 'mover') {
+                    ctx.fillRect(o.x, o.y-20, 60, 20);
+                    ctx.fillStyle = "#fff";
+                    ctx.fillRect(o.x+25, o.y-18, 10, 16); // Core
+                }
+            }
+            ctx.shadowBlur = 0;
+
+            // Coins
+            ctx.shadowBlur = 20; ctx.shadowColor = "#f1c40f";
+            ctx.fillStyle = "#f1c40f";
+            for (let c of coins) {
+                if(!c.taken) {
+                    ctx.beginPath(); ctx.arc(c.x, c.y, 12, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "rgba(255,255,255,0.5)";
+                    ctx.beginPath(); ctx.arc(c.x-3, c.y-3, 4, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "#f1c40f";
+                }
+            }
+            ctx.shadowBlur = 0;
+
+            // Player
+            drawPlayer();
+
+            // Particles
+            for (let pt of particles) {
+                ctx.fillStyle = pt.c;
+                ctx.globalAlpha = pt.l;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.s || 4, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore(); // End World Translate
+            ctx.restore(); // End Screen Shake
+
+            // HUD
+            ctx.fillStyle = "white"; ctx.font = "bold 16px Arial";
+            ctx.fillText(`${lvlConfig.name}`, 20, 30);
+            ctx.fillStyle = "#f1c40f";
+            ctx.font = "bold 20px Arial";
+            ctx.fillText(`⬤ ${state.coins}`, canvas.width - 80, 30);
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(p.x + p.w/2, p.y + p.h/2);
+            
+            // Shadow
+            ctx.fillStyle = "rgba(0,0,0,0.3)";
+            ctx.beginPath(); ctx.ellipse(0, p.h/2, 22, 5, 0, 0, Math.PI*2); ctx.fill();
+
+            // Core Glow
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = "#00ffff";
+
+            // Body Skin
+            let skin = ["#ffcc80", "#90a4ae", "#37474f"][state.selectedChar];
+            ctx.fillStyle = skin;
+            
+            if (p.crouching) {
+                // Crouch Shape
+                ctx.beginPath();
+                ctx.arc(0, 0, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(-20, 0, 40, 10);
+                
+                // Visor
+                ctx.fillStyle = "#00ffff";
+                ctx.fillRect(-12, -5, 24, 4);
+            } else {
+                // Normal Shape
+                ctx.fillRect(-15, -22, 30, 40); // Torso
+                ctx.fillRect(-10, -35, 20, 18); // Head
+                
+                // Legs Animation
+                let legMove = Math.sin(state.time * 0.4) * 15;
+                ctx.fillRect(-10, 18, 8, 10 + legMove);
+                ctx.fillRect(2, 18, 8, 10 - legMove);
+                
+                // Visor
+                ctx.fillStyle = "#00ffff";
+                ctx.shadowBlur = 10;
+                ctx.fillRect(-6, -32, 12, 5);
+            }
+            
+            ctx.restore();
+        }
+
+        // --- UTILITIES ---
+        function rectCollide(a, b) { return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+        function dist(x1,y1,x2,y2) { return Math.sqrt((x1-x2)**2 + (y1-y2)**2); }
+        function spawnP(x,y,c,n=7,s=4){ 
+            for(let i=0;i<n;i++) particles.push({x:x, y:y, vx:Math.random()*8-4, vy:Math.random()*8-4, l:1, c:c||'#fff', s:s}); 
+        }
+        
+        // --- STATE MANAGEMENT ---
+        function die() { 
+            if(state.dead) return;
+            state.dead = true;
+            state.playing = false; state.shake = 25;
+            spawnP(p.x, p.y, "#ff0055", 20, 6);
+            setTimeout(() => {
+                document.getElementById('endTitle').innerText = "CONNECTION LOST"; 
+                document.getElementById('endTitle').style.color = "#ff4757";
+                document.getElementById('coinCount').innerText = state.coins; 
+                showScreen('endScreen'); 
+            }, 500);
+        }
+        
+        function win() { 
+            state.playing = false; 
+            if(state.currentLevel+1 < TOTAL_LEVELS) {
+                unlockedLevels = Math.max(unlockedLevels, state.currentLevel+2); 
+                localStorage.setItem('neonRushEvo', unlockedLevels); 
+            }
+            document.getElementById('endTitle').innerText = "SECTOR CLEARED"; 
+            document.getElementById('endTitle').style.color = "#00ffff";
+            document.getElementById('coinCount').innerText = state.coins; 
+            showScreen('endScreen'); 
+        }
+        
+        function startGame() { 
+            state.dead = false;
+            state.coins=0; state.playing=true; 
+            p.x=100; p.y=300; p.vy=0; p.h=60; p.crouching=false; particles=[]; 
+            generateLevel(state.currentLevel); 
+            showScreen(null); 
+        }
+        
+        function restartLevel() { startGame(); }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            if (id) { document.getElementById(id).classList.remove('hidden'); if(id==='levelScreen') renderLevels(); }
+        }
+        
+        function selectChar(idx, elem) { state.selectedChar=idx; document.querySelectorAll('.char-box').forEach(e=>e.classList.remove('selected')); elem.classList.add('selected'); }
+        
+        function renderLevels() {
+            const grid = document.getElementById('levelGrid');
+            grid.innerHTML = '';
+            for(let i=0; i<TOTAL_LEVELS; i++) {
+                let btn = document.createElement('button');
+                btn.innerText = i+1; btn.className = 'level-btn';
+                if(i < unlockedLevels) {
+                    if(i === state.currentLevel) btn.classList.add('selected');
+                    btn.onclick = () => { state.currentLevel = i; renderLevels(); };
+                } else { btn.classList.add('locked'); btn.innerText = '🔒'; }
+                grid.appendChild(btn);
+            }
+        }
+
+        // --- RESET FUNCTION ---
+        function resetAllProgress() {
+            if(confirm("Reset all progress? This cannot be undone.")) {
+                localStorage.removeItem('neonRushEvo');
+                unlockedLevels = 1;
+                state.currentLevel = 0;
+                alert("Progress Reset.");
+                renderLevels();
+            }
+        }
+
+        // --- MAIN LOOP ---
+        function loop() { update(); draw(); requestAnimationFrame(loop); }
+        
+        // Inits
+        lvlConfig = LEVELS[0];
+        renderLevels(); // Initial render for safety
+        loop();
+
+    </script>
+</body>
+</html>
